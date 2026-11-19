@@ -3,6 +3,7 @@
   'use strict';
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const apiUrl = 'http://localhost:5001/api';
 
   function showView() {
     const routes = location.hash === '#routes';
@@ -41,11 +42,30 @@
   $('#saveRouteBtn').title = 'Saving routes requires the Python backend.';
   $('#delayed').hidden = true;
 
+  async function loadAirlines() {
+    const status = $('#airlineStatus');
+    try {
+      const response = await fetch(`${apiUrl}/airlines`, {
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) throw new Error('Airline lookup failed.');
+      const airlines = await response.json();
+      for (const airline of airlines) {
+        $('#airlineSelect').add(new Option(airline.airline_name, airline.airline_id));
+        $('#airlineSelectB').add(new Option(airline.airline_name, airline.airline_id));
+      }
+    } catch {
+      status.textContent = 'Airline options unavailable.';
+    }
+  }
+
   async function searchFlights(event) {
     event.preventDefault();
     const origin = $('#originInput').value.trim().toUpperCase();
     const destination = $('#destInput').value.trim().toUpperCase();
     const status = $('#flightStatus');
+    const comparison = $('#compareFlightResults');
+    comparison.hidden = true;
     $('#flightRows').replaceChildren();
     $('#flightTableWrap').hidden = true;
     if (![origin, destination].every(code => /^[A-Z0-9]{2,10}$/.test(code))) {
@@ -54,10 +74,29 @@
     }
     const button = $('#searchFlightsBtn');
     button.disabled = true;
+    const compare = !$('#compareControls').hidden;
+    comparison.hidden = !compare;
+    try {
+      await Promise.all([
+        loadFlights(origin, destination, $('#airlineSelect'), status, $('#flightTableWrap'), $('#flightRows')),
+        compare && loadFlights(origin, destination, $('#airlineSelectB'), $('#compareFlightStatus'),
+          $('#compareFlightTableWrap'), $('#compareFlightRows')),
+      ]);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadFlights(origin, destination, airline, status, tableWrap, rows) {
+    tableWrap.hidden = true;
+    rows.replaceChildren();
+    const airlineName = airline.selectedOptions[0].textContent;
     status.textContent = `Searching ${origin} → ${destination}…`;
     try {
       const params = new URLSearchParams({ origin, destination });
-      const response = await fetch(`http://localhost:5001/api/flights?${params}`, {
+      const airlineId = airline.value;
+      if (airlineId) params.set('airline_id', airlineId);
+      const response = await fetch(`${apiUrl}/flights?${params}`, {
         signal: AbortSignal.timeout(30000),
       });
       const flights = await response.json();
@@ -78,29 +117,24 @@
           cell.textContent = value ?? '—';
           return cell;
         }));
-        $('#flightRows').appendChild(row);
+        rows.appendChild(row);
       }
-      $('#flightTableWrap').hidden = flights.length === 0;
+      tableWrap.hidden = flights.length === 0;
       status.textContent = flights.length
-        ? `${origin} → ${destination}: ${flights.length} fare records, cheapest first (maximum 20).`
-        : `No fare records found for ${origin} → ${destination}.`;
-      $('#statusText').textContent = 'Connected to Python API · Cloud SQL search complete';
+        ? `${origin} → ${destination} · ${airlineName}: ${flights.length} fare records, cheapest first (maximum 20).`
+        : `No fare records found for ${origin} → ${destination} · ${airlineName}.`;
+      if (airline.id === 'airlineSelect') $('#statusText').textContent = 'Connected to Python API · Cloud SQL search complete';
     } catch (error) {
       status.textContent = error.name === 'TimeoutError'
         ? 'Search timed out. Check Flask and the Cloud SQL proxy.'
         : error instanceof TypeError
           ? 'Cannot reach the API. Start Flask on port 5001 and check the Cloud SQL proxy.'
           : error.message;
-      $('#statusText').textContent = 'Search failed · Check the Python backend';
-    } finally {
-      button.disabled = false;
+      if (airline.id === 'airlineSelect') $('#statusText').textContent = 'Search failed · Check the Python backend';
     }
   }
 
-  // Only origin/destination search is connected to the Python backend.
-  $('#airlineSelect').disabled = true;
-  $('#compareToggle').disabled = true;
-  $$('.seg[data-key] button, #compareControls select').forEach(control => { control.disabled = true; });
+  $$('.seg[data-key] button').forEach(control => { control.disabled = true; });
   $('#results').hidden = true;
   $$('form').forEach(form => form.addEventListener('submit', event => event.preventDefault()));
   $('#controls').addEventListener('submit', searchFlights);
@@ -124,10 +158,12 @@
     const expanded = button.getAttribute('aria-expanded') !== 'true';
     button.setAttribute('aria-expanded', String(expanded));
     $('#compareControls').hidden = !expanded;
+    if (!expanded) $('#compareFlightResults').hidden = true;
   });
   window.addEventListener('hashchange', showView);
   showView();
   updateBoard();
   updateClock();
+  loadAirlines();
   setInterval(updateClock, 15000);
 })();

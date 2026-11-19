@@ -7,19 +7,8 @@ are disabled until their Python endpoints are implemented.
 
 ## Run locally
 
-Keep the Cloud SQL proxy running on port 3307. From the repository root, start
-Flask in another terminal:
-
-```bash
-/private/tmp/farewise-cloud-tools/venv/bin/python backend/app.py
-```
-
-Flask loads database credentials from `backend/.env`. Start the frontend in a third terminal:
-
-```bash
-cd app
-npm start
-```
+Follow the [FareWise startup guide](../README.md) to start the Cloud SQL proxy,
+activate the repo’s `.venv`, and run Flask and the frontend.
 
 Open http://localhost:3000, enter airport codes such as EWR and LAX, then click
 **Search flights**. No npm dependencies are needed for the static frontend.

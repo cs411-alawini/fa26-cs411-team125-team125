@@ -17,36 +17,59 @@ def create_app(username, password):
     ).split(",")
     CORS(app, resources={r"/api/*": {"origins": [origin.strip() for origin in origins]}})
 
+    def connect_db():
+        return pymysql.connect(
+            host="127.0.0.1",
+            port=3307,
+            user=username,
+            password=password,
+            database="cs411_project",
+            cursorclass=pymysql.cursors.DictCursor,
+            connect_timeout=10,
+            read_timeout=15,
+        )
+
+    @app.get("/api/airlines")
+    def get_airlines():
+        try:
+            connection = connect_db()
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT airline_id, airline_name FROM Airlines ORDER BY airline_name, airline_id"
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Airline query failed")
+            return jsonify(error="Could not retrieve airlines"), 503
+
     @app.get("/api/flights")
     def getFlights():
         origin = request.args.get("origin", "").strip().upper()
         destination = request.args.get("destination", "").strip().upper()
+        airline_id = request.args.get("airline_id", "").strip()
+        params = [origin, destination]
         if not origin or not destination: 
             return jsonify(error = "Origin and destination are required"), 400
+        if airline_id and not airline_id.isdigit():
+            return jsonify(error = "Not a valid airline_id"), 400
         connection = None 
         try:
-            connection = pymysql.connect(
-                host="127.0.0.1",
-                port=3307,
-                user=username,
-                password=password,
-                database="cs411_project",
-                cursorclass=pymysql.cursors.DictCursor,
-                connect_timeout=10,
-                read_timeout=15,
-            )
-
+            connection = connect_db()
+            where = "WHERE f.origin_airport = %s and f.destination_airport = %s"
+            if airline_id:
+                where += " AND f.airline_id = %s"
+                params.append(airline_id)
             with connection.cursor() as cursor:
                 cursor.execute(
-                """
+                f"""
                 select f.fare_id,f.origin_airport,f.destination_airport,a.airline_name,f.departure_date, f.fare,f.num_stops,f.duration_min
                 from Fare_Prices f 
                 Join Airlines a on a.airline_id = f.airline_id
-                Where f.origin_airport = %s and f.destination_airport = %s
+                {where}
                 order by f.fare ASC, f.fare_id ASC
                 limit 20
                 """, 
-                (origin, destination)
+                params
                 )
                 return jsonify(cursor.fetchall())
         except pymysql.MySQLError:

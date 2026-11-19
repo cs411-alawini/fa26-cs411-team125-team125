@@ -96,7 +96,8 @@
           </div>
           <div class="field">
             <label for="airlineSelect">Airline</label>
-            <select id="airlineSelect"><option value="">Any airline</option></select>
+            <select id="airlineSelect" aria-describedby="airlineStatus"><option value="">Any airline</option></select>
+            <span id="airlineStatus" role="status"></span>
           </div>
           <div class="field seg-field">
             <span class="label">Departs</span>
@@ -119,7 +120,7 @@
 
         <div class="compare-row" id="compareRow">
           <button type="button" class="compare-toggle" id="compareToggle" aria-expanded="false">
-            <span class="plus">+</span> Compare another set of filters
+            <span class="plus">+</span> Compare airlines
           </button>
           <div class="compare-controls" id="compareControls" hidden>
             <span class="series-key b">B</span>
@@ -163,6 +164,22 @@
             <caption class="panel-sub">Historical fare records from Cloud SQL</caption>
             <thead><tr><th>From</th><th>To</th><th>Airline</th><th>Departure</th><th>Fare</th><th>Stops</th><th>Duration</th></tr></thead>
             <tbody id="flightRows"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel flight-results" id="compareFlightResults" aria-labelledby="compareFlightsTitle" hidden>
+        <header class="panel-head">
+          <div>
+            <h2 id="compareFlightsTitle">Airline comparison</h2>
+            <p class="panel-sub" id="compareFlightStatus" role="status"></p>
+          </div>
+        </header>
+        <div class="flight-table-wrap" id="compareFlightTableWrap" hidden>
+          <table class="flight-table">
+            <caption class="panel-sub">Comparison fare records from Cloud SQL</caption>
+            <thead><tr><th>From</th><th>To</th><th>Airline</th><th>Departure</th><th>Fare</th><th>Stops</th><th>Duration</th></tr></thead>
+            <tbody id="compareFlightRows"></tbody>
           </table>
         </div>
       </article>
@@ -282,6 +299,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=airline-comparison"></script>
 </body>
 </html>
