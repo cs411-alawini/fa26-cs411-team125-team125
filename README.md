@@ -16,7 +16,6 @@ Make sure `backend/.env` contains your database credentials.
 ```bash
 /private/tmp/farewise-cloud-tools/venv/bin/python backend/app.py
 ```
-
 ## 3. Start the frontend
 
 ```bash
