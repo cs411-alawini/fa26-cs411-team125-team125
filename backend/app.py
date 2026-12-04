@@ -1,21 +1,30 @@
 """A local API that retrieves five airports from Cloud SQL."""
 
 import os
+import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, session
 from flask_cors import CORS
 import pymysql
 
 
 def create_app(username, password):
     app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
+        SESSION_COOKIE_SAMESITE="Lax",
+    )
     origins = os.environ.get(
         "FRONTEND_ORIGINS",
         "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000",
     ).split(",")
-    CORS(app, resources={r"/api/*": {"origins": [origin.strip() for origin in origins]}})
+    allowed_origins = [origin.strip() for origin in origins]
+    CORS(app, resources={
+        r"/api/login$": {"origins": allowed_origins, "supports_credentials": True},
+        r"/api/.*": {"origins": allowed_origins},
+    })
 
     def connect_db():
         return pymysql.connect(
@@ -42,7 +51,7 @@ def create_app(username, password):
         username = payload["username"].strip()
         email = payload["email"].strip()
         airport_home = payload["airport_home"].strip().upper()
-        password_hash = payload["password"]
+        password = payload["password"]
         try:
             with connect_db() as connection, connection.cursor() as cursor:
                 cursor.execute(
@@ -50,7 +59,7 @@ def create_app(username, password):
                     INSERT INTO Users (username, email, password_hash, airport_home)
                     VALUES (%s, %s, %s, %s)
                     """,
-                    (username, email, password_hash, airport_home),
+                    (username, email, password, airport_home),
                 )
                 user_id = cursor.lastrowid
                 connection.commit()
@@ -58,6 +67,44 @@ def create_app(username, password):
             app.logger.error("User insert failed")
             return jsonify(error="Failed to create user"), 503
         return jsonify(user_id=user_id), 201
+
+    @app.post("/api/login")
+    def login():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(error="Expected a JSON object"), 400
+        email = payload.get("email")
+        password = payload.get("password")
+        if not isinstance(email, str) or not email.strip():
+            return jsonify(error="Email is required"), 400
+        if not isinstance(password, str) or not password.strip():
+            return jsonify(error="Password is required"), 400
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT user_id, username, password_hash
+                    FROM Users
+                    WHERE email = %s
+                    LIMIT 2
+                    """,
+                    (email.strip(),),
+                )
+                users = cursor.fetchall()
+        except pymysql.MySQLError:
+            app.logger.error("Login lookup failed")
+            return jsonify(error="Could not sign in"), 503
+
+        if len(users) != 1:
+            return jsonify(error="Invalid email or password"), 401
+        user = users[0]
+        if user["password_hash"] != password:
+            return jsonify(error="Invalid email or password"), 401
+
+        session.clear()
+        session["user_id"] = user["user_id"]
+        return jsonify(user_id=user["user_id"], username=user["username"])
 
     @app.get("/api/airlines")
     def get_airlines():
