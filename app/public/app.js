@@ -31,9 +31,6 @@
   }
 
   $('#statusText').textContent = 'Flight search ready · Enter origin and destination';
-  $('#userName').textContent = 'Preview';
-  $('#userChip').disabled = true;
-  $('#userChip').title = 'User accounts will be connected to the Python backend.';
   $('#chart').textContent = 'Fare charts will appear here once the Python backend is connected.';
   $('#leaderboard').textContent = 'No fare data loaded.';
   $('#popularChips').textContent = 'No routes loaded.';
@@ -137,6 +134,70 @@
   $$('.seg[data-key] button').forEach(control => { control.disabled = true; });
   $('#results').hidden = true;
   $$('form').forEach(form => form.addEventListener('submit', event => event.preventDefault()));
+  const signInDialog = $('#signInDialog');
+  const signUpDialog = $('#signUpDialog');
+  const signUpForm = $('#signUpForm');
+  const submitSignUp = $('#submitSignUp');
+  const backToSignIn = $('#backToSignIn');
+  const signUpError = $('#signUpError');
+  const signInStatus = $('#signInStatus');
+  $('#signInButton').addEventListener('click', () => signInDialog.showModal());
+  $('#cancelSignIn').addEventListener('click', () => signInDialog.close());
+  signInDialog.addEventListener('close', () => {
+    $('#signInForm').reset();
+    signInStatus.hidden = true;
+  });
+  $('#showSignUp').addEventListener('click', () => {
+    signInDialog.close();
+    signUpDialog.showModal();
+  });
+  backToSignIn.addEventListener('click', () => {
+    signUpDialog.close();
+    signInDialog.showModal();
+  });
+  signUpDialog.addEventListener('close', () => {
+    signUpForm.reset();
+    signUpError.hidden = true;
+  });
+  signUpDialog.addEventListener('cancel', event => {
+    if (submitSignUp.disabled) event.preventDefault();
+  });
+  signUpForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitSignUp.disabled) return;
+
+    const payload = Object.fromEntries(new FormData(signUpForm));
+    signUpError.hidden = true;
+    submitSignUp.disabled = true;
+    backToSignIn.disabled = true;
+    submitSignUp.textContent = 'Creating account…';
+    try {
+      const response = await fetch(`${apiUrl}/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30000),
+      });
+      if (response.status === 201) {
+        signUpDialog.close();
+        $('#signInEmail').value = payload.email.trim();
+        signInStatus.textContent = 'Account created.';
+        signInStatus.hidden = false;
+        signInDialog.showModal();
+      } else {
+        const result = await response.json().catch(() => null);
+        signUpError.textContent = result?.error || `Could not create account (${response.status}).`;
+        signUpError.hidden = false;
+      }
+    } catch {
+      signUpError.textContent = 'Could not confirm account creation. Check that the API is running.';
+      signUpError.hidden = false;
+    } finally {
+      submitSignUp.disabled = false;
+      backToSignIn.disabled = false;
+      submitSignUp.textContent = 'Create account';
+    }
+  });
   $('#controls').addEventListener('submit', searchFlights);
   $('#originInput').addEventListener('input', updateBoard);
   $('#destInput').addEventListener('input', updateBoard);

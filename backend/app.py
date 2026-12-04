@@ -29,6 +29,36 @@ def create_app(username, password):
             read_timeout=15,
         )
 
+    @app.post("/api/users")
+    def create_user():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(error="Expected a JSON object"), 400
+        fields = ("username", "email", "password", "airport_home")
+        for field in fields:
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                return jsonify(error=f"{field} is required"), 400
+        username = payload["username"].strip()
+        email = payload["email"].strip()
+        airport_home = payload["airport_home"].strip().upper()
+        password_hash = payload["password"]
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO Users (username, email, password_hash, airport_home)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (username, email, password_hash, airport_home),
+                )
+                user_id = cursor.lastrowid
+                connection.commit()
+        except pymysql.MySQLError:
+            app.logger.error("User insert failed")
+            return jsonify(error="Failed to create user"), 503
+        return jsonify(user_id=user_id), 201
+
     @app.get("/api/airlines")
     def get_airlines():
         try:

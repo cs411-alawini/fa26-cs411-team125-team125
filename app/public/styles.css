@@ -545,6 +545,12 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 28px 80px; }
   background: rgba(255,255,255,.55); border-color: rgba(28,25,21,.18); color: var(--paper-ink);
 }
 .pass-form .field input:focus, .pass-form .field select:focus, .pass-form .field textarea:focus { border-color: #c98a12; box-shadow: 0 0 0 4px rgba(201, 138, 18, .15); }
+.pass-dialog.sign-in-dialog { max-width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.pass-form.sign-in-form { display: block; }
+.sign-in-form .pass-form-main { border-radius: 18px; }
+.sign-in-form .field + .field { margin-top: 14px; }
+.sign-in-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.sign-in-switch { margin-top: 12px; }
 .pass-form .suggest { background: #fffaf0; border-color: rgba(28,25,21,.18); color: var(--paper-ink); }
 .pass-form .suggest li.active, .pass-form .suggest li:hover { background: var(--paper-2); }
 .pass-form .suggest .code { color: #b06f00; }
@@ -619,6 +625,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 28px 80px; }
   .pass-code { font-size: 44px; }
   .pass-form { grid-template-columns: 1fr; }
   .pass-form .pass-form-main { border-radius: 18px 18px 0 0; }
+  .sign-in-form .pass-form-main { border-radius: 18px; }
   .pass-form .pass-form-stub { border-radius: 0 0 18px 18px; border-left: 0; border-top: 2px dashed rgba(28,25,21,.25); }
   .pf-grid { grid-template-columns: 1fr; }
   .pf-head h2 { font-size: 38px; }

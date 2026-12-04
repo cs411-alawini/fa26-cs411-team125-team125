@@ -33,7 +33,7 @@ CREATE TABLE Booking_Window (
 );
 
 CREATE TABLE Users (
-  user_id int NOT NULL,
+  user_id int NOT NULL AUTO_INCREMENT,
   username varchar(255) DEFAULT NULL,
   email varchar(255) DEFAULT NULL,
   password_hash varchar(255) DEFAULT NULL,

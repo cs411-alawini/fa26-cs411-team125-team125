@@ -33,20 +33,15 @@
     </nav>
 
     <div class="user-wrap">
-      <button class="user-chip" id="userChip" type="button" aria-haspopup="dialog" aria-expanded="false">
-        <span class="avatar" id="userAvatar">?</span>
-        <span class="user-meta">
-          <span class="user-name" id="userName">Preview</span>
-          <span class="user-home" id="userHome">home —</span>
+      <button class="user-chip" id="signInButton" type="button" aria-haspopup="dialog" aria-controls="signInDialog">
+        <span class="avatar" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="8" r="3" />
+            <path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" />
+          </svg>
         </span>
-        <svg viewBox="0 0 12 12" class="chev" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+        <span class="user-name">Sign in</span>
       </button>
-      <div class="user-pop" id="userPop" hidden>
-        <label class="pop-label" for="userSearch">Act as user</label>
-        <input id="userSearch" class="pop-input" placeholder="Search username" autocomplete="off">
-        <ul class="pop-list" id="userList"></ul>
-        <p class="pop-hint">Login comes later; for now pick any account from the Users table.</p>
-      </div>
     </div>
   </header>
 
@@ -239,6 +234,61 @@
     </section>
   </main>
 
+  <dialog class="pass-dialog sign-in-dialog" id="signInDialog" aria-labelledby="signInTitle">
+    <form class="pass-form sign-in-form" id="signInForm" method="dialog">
+      <div class="pass-form-main">
+        <header class="pf-head">
+          <h2 id="signInTitle">Sign in</h2>
+        </header>
+        <p id="signInStatus" role="status" hidden></p>
+        <div class="field">
+          <label for="signInEmail">Email</label>
+          <input id="signInEmail" name="email" type="email" autocomplete="username" required autofocus>
+        </div>
+        <div class="field">
+          <label for="signInPassword">Password</label>
+          <input id="signInPassword" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="sign-in-actions">
+          <button class="btn ghost dark" id="cancelSignIn" type="button">Cancel</button>
+          <button class="btn primary" type="submit">Sign in</button>
+        </div>
+        <button class="btn ghost dark sign-in-switch" id="showSignUp" type="button">Create an account</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="pass-dialog sign-in-dialog" id="signUpDialog" aria-labelledby="signUpTitle">
+    <form class="pass-form sign-in-form" id="signUpForm" method="dialog">
+      <div class="pass-form-main">
+        <header class="pf-head">
+          <h2 id="signUpTitle">Create an account</h2>
+        </header>
+        <div class="field">
+          <label for="signUpUsername">Username</label>
+          <input id="signUpUsername" name="username" autocomplete="username" maxlength="255" required autofocus>
+        </div>
+        <div class="field">
+          <label for="signUpEmail">Email</label>
+          <input id="signUpEmail" name="email" type="email" autocomplete="email" maxlength="255" required>
+        </div>
+        <div class="field">
+          <label for="signUpPassword">Password</label>
+          <input id="signUpPassword" name="password" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="field">
+          <label for="signUpAirport">Home airport code</label>
+          <input id="signUpAirport" name="airport_home" placeholder="e.g. EWR" maxlength="10" autocapitalize="characters" spellcheck="false" required>
+        </div>
+        <p class="form-error" id="signUpError" role="alert" hidden></p>
+        <div class="sign-in-actions">
+          <button class="btn ghost dark" id="backToSignIn" type="button">Back to sign in</button>
+          <button class="btn primary" id="submitSignUp" type="submit">Create account</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ============ SAVE / EDIT DIALOG ============ -->
   <dialog class="pass-dialog" id="routeDialog" aria-labelledby="dialogTitle">
     <form method="dialog" id="routeForm" class="pass-form" novalidate>
@@ -299,6 +349,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=airline-comparison"></script>
+  <script src="/app.js?v=signup-submit"></script>
 </body>
 </html>
