@@ -44,13 +44,12 @@ CREATE TABLE Users (
 );
 
 CREATE TABLE Saved_Route (
-  route_id INT NOT NULL,
+  route_id INT NOT NULL AUTO_INCREMENT,
   departure_day_filter VARCHAR(100) DEFAULT NULL,
   stop_type VARCHAR(50) DEFAULT NULL,
   target_price DECIMAL(10,2) DEFAULT NULL,
   note VARCHAR(255) DEFAULT NULL,
   created_at DATETIME DEFAULT NULL,
-  is_archived TINYINT(1) DEFAULT NULL,
   user_id INT NOT NULL,
   origin_airport VARCHAR(10) NOT NULL,
   destination_airport VARCHAR(10) NOT NULL,

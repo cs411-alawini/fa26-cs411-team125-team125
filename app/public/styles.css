@@ -93,7 +93,7 @@ button { cursor: pointer; }
 .tab-count { font: 600 10px/1 var(--mono); padding: 3px 6px; border-radius: 999px; background: var(--ink-4); color: var(--text); }
 .tab.active .tab-count { background: rgba(9, 14, 26, .18); color: var(--ink); }
 
-.user-wrap { margin-left: auto; position: relative; }
+.user-wrap { margin-left: auto; position: relative; display: flex; align-items: center; gap: 8px; }
 .user-chip {
   display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px;
   background: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; transition: border-color .2s;
@@ -507,12 +507,6 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 28px 80px; }
   margin-top: auto; height: 34px; border-radius: 2px;
   background: repeating-linear-gradient(90deg, var(--paper-ink) 0 2px, transparent 2px 4px, var(--paper-ink) 4px 5px, transparent 5px 8px, var(--paper-ink) 8px 11px, transparent 11px 12px);
   opacity: .85;
-}
-.pass.archived { opacity: .82; }
-.pass.archived .pass-main::after {
-  content: "ARCHIVED"; position: absolute; right: 26px; top: 40%; transform: rotate(-12deg);
-  font: 900 30px/1 var(--display); letter-spacing: .14em; color: rgba(197, 70, 50, .55);
-  border: 3px solid rgba(197, 70, 50, .5); padding: 4px 10px; border-radius: 8px;
 }
 .pass.tearing { animation: tear .55s var(--ease) forwards; }
 @keyframes tear { to { opacity: 0; transform: translateY(18px) rotate(2.5deg) scale(.96); } }
