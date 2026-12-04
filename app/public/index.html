@@ -42,6 +42,7 @@
         </span>
         <span class="user-name">Sign in</span>
       </button>
+      <button class="btn ghost" id="signOutButton" type="button" hidden>Sign out</button>
     </div>
   </header>
 
@@ -136,6 +137,7 @@
 
         <div class="popular">
           <button type="submit" form="controls" class="btn primary" id="searchFlightsBtn">Search flights</button>
+          <button type="button" class="btn ghost" id="saveRouteBtn" aria-haspopup="dialog" aria-controls="routeDialog">Save route</button>
           <span class="popular-label">Most observed</span>
           <div class="chips" id="popularChips"></div>
         </div>
@@ -200,10 +202,6 @@
           </div>
           <p class="saving" id="savingLine">&nbsp;</p>
           <dl class="stats" id="stats"></dl>
-          <button type="button" class="btn primary wide" id="saveRouteBtn">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-            Save route &amp; set a target
-          </button>
         </aside>
 
         <article class="panel airline-panel reveal" style="--d:5">
@@ -223,13 +221,10 @@
       <div class="routes-head reveal" style="--d:2">
         <div>
           <h1 id="routesTitle">My boarding passes</h1>
-          <p class="panel-sub">Routes you track, with a recommendation computed live from historical fares.</p>
-        </div>
-        <div class="seg" id="archiveToggle" role="radiogroup" aria-label="Show">
-          <button type="button" data-value="0" class="on">Active</button>
-          <button type="button" data-value="1">Archived</button>
+          <p class="panel-sub">Routes you’re tracking and their target prices.</p>
         </div>
       </div>
+      <p id="routesStatus" role="status" hidden></p>
       <div class="passes" id="passes"></div>
     </section>
   </main>
@@ -249,9 +244,10 @@
           <label for="signInPassword">Password</label>
           <input id="signInPassword" name="password" type="password" autocomplete="current-password" required>
         </div>
+        <p class="form-error" id="signInError" role="alert" hidden></p>
         <div class="sign-in-actions">
           <button class="btn ghost dark" id="cancelSignIn" type="button">Cancel</button>
-          <button class="btn primary" type="submit">Sign in</button>
+          <button class="btn primary" id="submitSignIn" type="submit">Sign in</button>
         </div>
         <button class="btn ghost dark sign-in-switch" id="showSignUp" type="button">Create an account</button>
       </div>
@@ -291,7 +287,7 @@
 
   <!-- ============ SAVE / EDIT DIALOG ============ -->
   <dialog class="pass-dialog" id="routeDialog" aria-labelledby="dialogTitle">
-    <form method="dialog" id="routeForm" class="pass-form" novalidate>
+    <form method="dialog" id="routeForm" class="pass-form">
       <div class="pass-form-main">
         <div class="pf-head">
           <span class="pf-kicker">FareWise · <span id="dialogMode">New route</span></span>
@@ -300,30 +296,30 @@
         <div class="pf-grid">
           <div class="field airport-field">
             <label for="fOrigin">From</label>
-            <input id="fOrigin" class="airport-input" required maxlength="40" spellcheck="false">
+            <input id="fOrigin" class="airport-input" required maxlength="10" spellcheck="false">
             <ul class="suggest" id="fOriginSuggest" role="listbox" hidden></ul>
           </div>
           <div class="field airport-field">
             <label for="fDest">To</label>
-            <input id="fDest" class="airport-input" required maxlength="40" spellcheck="false">
+            <input id="fDest" class="airport-input" required maxlength="10" spellcheck="false">
             <ul class="suggest" id="fDestSuggest" role="listbox" hidden></ul>
           </div>
           <div class="field">
             <label for="fAirline">Airline</label>
             <select id="fAirline"><option value="">Any airline</option></select>
           </div>
-          <div class="field">
+          <div class="field" hidden>
             <label for="fWindow">Plan to book in</label>
             <select id="fWindow"><option value="">Not decided</option></select>
           </div>
-          <div class="field">
+          <div class="field" hidden>
             <label for="fDay">Departs</label>
             <select id="fDay">
               <option value="any">Any day</option><option value="weekday">Weekday</option>
               <option value="weekend">Weekend</option><option value="holiday">Holiday</option>
             </select>
           </div>
-          <div class="field">
+          <div class="field" hidden>
             <label for="fStops">Stops</label>
             <select id="fStops">
               <option value="any">Any</option><option value="nonstop">Nonstop</option><option value="connecting">Connecting</option>
@@ -338,10 +334,10 @@
       </div>
       <div class="pass-form-stub">
         <label for="fTarget" class="stub-label">Target price</label>
-        <div class="money"><span>$</span><input id="fTarget" type="number" min="1" step="1" required inputmode="decimal"></div>
+        <div class="money"><span>$</span><input id="fTarget" type="number" min="0.01" max="99999999.99" step="0.01" required inputmode="decimal"></div>
         <p class="stub-hint" id="targetHint">&nbsp;</p>
         <div class="stub-actions">
-          <button type="submit" class="btn primary" id="dialogSubmit">Save pass</button>
+          <button type="submit" class="btn primary" id="dialogSubmit">Save route</button>
           <button type="button" class="btn ghost dark" id="dialogCancel">Cancel</button>
         </div>
       </div>
@@ -349,6 +345,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=signup-submit"></script>
+  <script src="/app.js?v=saved-route-delete"></script>
 </body>
 </html>

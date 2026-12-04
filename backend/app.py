@@ -1,21 +1,34 @@
 """A local API that retrieves five airports from Cloud SQL."""
 
 import os
+import secrets
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, session
 from flask_cors import CORS
 import pymysql
 
 
 def create_app(username, password):
     app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
+        SESSION_COOKIE_SAMESITE="Lax",
+    )
     origins = os.environ.get(
         "FRONTEND_ORIGINS",
         "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000",
     ).split(",")
-    CORS(app, resources={r"/api/*": {"origins": [origin.strip() for origin in origins]}})
+    allowed_origins = [origin.strip() for origin in origins]
+    CORS(app, resources={
+        r"/api/login$": {"origins": allowed_origins, "supports_credentials": True},
+        r"/api/session$": {"origins": allowed_origins, "supports_credentials": True},
+        r"/api/saved-routes$": {"origins": allowed_origins, "supports_credentials": True},
+        r"/api/saved-routes/[0-9]+$": {"origins": allowed_origins, "supports_credentials": True},
+        r"/api/.*": {"origins": allowed_origins},
+    })
 
     def connect_db():
         return pymysql.connect(
@@ -42,7 +55,7 @@ def create_app(username, password):
         username = payload["username"].strip()
         email = payload["email"].strip()
         airport_home = payload["airport_home"].strip().upper()
-        password_hash = payload["password"]
+        password = payload["password"]
         try:
             with connect_db() as connection, connection.cursor() as cursor:
                 cursor.execute(
@@ -50,7 +63,7 @@ def create_app(username, password):
                     INSERT INTO Users (username, email, password_hash, airport_home)
                     VALUES (%s, %s, %s, %s)
                     """,
-                    (username, email, password_hash, airport_home),
+                    (username, email, password, airport_home),
                 )
                 user_id = cursor.lastrowid
                 connection.commit()
@@ -58,6 +71,158 @@ def create_app(username, password):
             app.logger.error("User insert failed")
             return jsonify(error="Failed to create user"), 503
         return jsonify(user_id=user_id), 201
+
+    @app.post("/api/login")
+    def login():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(error="Expected a JSON object"), 400
+        email = payload["email"]
+        password = payload["password"]
+        if not isinstance(email, str) or not email.strip():
+            return jsonify(error="Email is required"), 400
+        if not isinstance(password, str) or not password.strip():
+            return jsonify(error="Password is required"), 400
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT user_id, username, password_hash
+                    FROM Users
+                    WHERE email = %s
+                    LIMIT 2
+                    """,
+                    (email.strip(),),
+                )
+                users = cursor.fetchall()
+        except pymysql.MySQLError:
+            app.logger.error("Login lookup failed")
+            return jsonify(error="Could not sign in"), 503
+
+        if len(users) != 1:
+            return jsonify(error="Invalid email or password"), 401
+        user = users[0]
+        if user["password_hash"] != password:
+            return jsonify(error="Invalid email or password"), 401
+
+        session.clear()
+        session["user_id"] = user["user_id"]
+        return jsonify(user_id=user["user_id"], username=user["username"])
+
+    @app.get("/api/session")
+    def current_session():
+        user_id = session.get("user_id")
+        if user_id is None:
+            return jsonify(user=None)
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute("SELECT user_id, username FROM Users WHERE user_id = %s", (user_id,))
+                user = cursor.fetchone()
+        except pymysql.MySQLError:
+            app.logger.error("Session user lookup failed")
+            return jsonify(error="Could not check sign-in status"), 503
+        if user is None:
+            session.clear()
+        return jsonify(user=user)
+
+    @app.delete("/api/session")
+    def sign_out():
+        session.clear()
+        return "", 204
+
+    @app.get("/api/saved-routes")
+    def list_saved_routes():
+        user_id = session.get("user_id")
+        if user_id is None:
+            return jsonify(error="Sign in to see your saved routes"), 401
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT r.route_id, r.origin_airport, r.destination_airport,
+                           r.target_price, r.note, a.airline_name
+                    FROM Saved_Route r
+                    LEFT JOIN Airlines a ON a.airline_id = r.airline_id
+                    WHERE r.user_id = %s
+                    ORDER BY r.created_at DESC, r.route_id DESC
+                    """,
+                    (user_id,),
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Saved route lookup failed")
+            return jsonify(error="Could not load saved routes"), 503
+
+    @app.post("/api/saved-routes")
+    def create_saved_route():
+        user_id = session.get("user_id")
+        if user_id is None:
+            return jsonify(error="Sign in to save a route"), 401
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(error="Expected a JSON object"), 400
+
+        origin = str(payload["origin_airport"]).strip().upper()
+        destination = str(payload["destination_airport"]).strip().upper()
+        if not origin or not destination:
+            return jsonify(error="Origin and destination are required"), 400
+
+        airline_id = payload["airline_id"]
+        if airline_id is not None and type(airline_id) is not int:
+            return jsonify(error="Choose a valid airline"), 400
+
+        try:
+            price = Decimal(str(payload["target_price"]))
+        except InvalidOperation:
+            return jsonify(error="Enter a positive target price"), 400
+        if not price.is_finite() or price <= 0:
+            return jsonify(error="Enter a positive target price"), 400
+
+        note = str(payload.get("note") or "").strip() or None
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO Saved_Route
+                        (user_id, origin_airport, destination_airport, airline_id,
+                         target_price, note, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, UTC_TIMESTAMP())
+                    """,
+                    (user_id, origin, destination, airline_id, price, note),
+                )
+                route_id = cursor.lastrowid
+                connection.commit()
+        except pymysql.MySQLError as error:
+            if error.args and error.args[0] == 1452:
+                return jsonify(error="Choose existing airports and airline"), 400
+            app.logger.error("Saved route insert failed")
+            return jsonify(error="Could not save route"), 503
+
+        return jsonify(route_id=route_id), 201
+
+    @app.delete("/api/saved-routes/<route_id>")
+    def delete_saved_route(route_id):
+        user_id = session.get("user_id")
+        if user_id is None:
+            return jsonify(error="Sign in to delete a saved route"), 401
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    "DELETE FROM Saved_Route WHERE route_id = %s AND user_id = %s",
+                    (route_id, user_id),
+                )
+                if cursor.rowcount == 0:
+                    return jsonify(error="Saved route not found"), 404
+                connection.commit()
+        except pymysql.MySQLError:
+            app.logger.error("Saved route delete failed")
+            return jsonify(error="Could not delete saved route"), 503
+        return "", 204
 
     @app.get("/api/airlines")
     def get_airlines():
