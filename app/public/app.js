@@ -3,7 +3,8 @@
   'use strict';
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
-  const apiUrl = 'http://localhost:5001/api';
+  const apiHost = location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
+  const apiUrl = `http://${apiHost}:5001/api`;
 
   function showView() {
     const routes = location.hash === '#routes';
@@ -141,13 +142,62 @@
   const backToSignIn = $('#backToSignIn');
   const signUpError = $('#signUpError');
   const signInStatus = $('#signInStatus');
-  $('#signInButton').addEventListener('click', () => signInDialog.showModal());
-  $('#cancelSignIn').addEventListener('click', () => signInDialog.close());
+  const signInForm = $('#signInForm');
+  const signInButton = $('#signInButton');
+  const submitSignIn = $('#submitSignIn');
+  const cancelSignIn = $('#cancelSignIn');
+  const showSignUp = $('#showSignUp');
+  const signInError = $('#signInError');
+  signInButton.addEventListener('click', () => signInDialog.showModal());
+  cancelSignIn.addEventListener('click', () => signInDialog.close());
   signInDialog.addEventListener('close', () => {
-    $('#signInForm').reset();
+    signInForm.reset();
     signInStatus.hidden = true;
+    signInError.hidden = true;
   });
-  $('#showSignUp').addEventListener('click', () => {
+  signInDialog.addEventListener('cancel', event => {
+    if (submitSignIn.disabled) event.preventDefault();
+  });
+  signInForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitSignIn.disabled) return;
+
+    const payload = Object.fromEntries(new FormData(signInForm));
+    signInStatus.hidden = true;
+    signInError.hidden = true;
+    submitSignIn.disabled = true;
+    cancelSignIn.disabled = true;
+    showSignUp.disabled = true;
+    submitSignIn.textContent = 'Signing in…';
+    try {
+      const response = await fetch(`${apiUrl}/login`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30000),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !Number.isInteger(result?.user_id)) {
+        signInError.textContent = result?.error || `Could not sign in (${response.status}).`;
+        signInError.hidden = false;
+        return;
+      }
+      const username = result.username || payload.email.trim();
+      signInButton.querySelector('.user-name').textContent = username;
+      signInButton.setAttribute('aria-label', `Signed in as ${username}. Switch account`);
+      signInDialog.close();
+    } catch {
+      signInError.textContent = 'Could not reach the sign-in endpoint. Check that the API is running.';
+      signInError.hidden = false;
+    } finally {
+      submitSignIn.disabled = false;
+      cancelSignIn.disabled = false;
+      showSignUp.disabled = false;
+      submitSignIn.textContent = 'Sign in';
+    }
+  });
+  showSignUp.addEventListener('click', () => {
     signInDialog.close();
     signUpDialog.showModal();
   });

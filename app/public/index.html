@@ -249,9 +249,10 @@
           <label for="signInPassword">Password</label>
           <input id="signInPassword" name="password" type="password" autocomplete="current-password" required>
         </div>
+        <p class="form-error" id="signInError" role="alert" hidden></p>
         <div class="sign-in-actions">
           <button class="btn ghost dark" id="cancelSignIn" type="button">Cancel</button>
-          <button class="btn primary" type="submit">Sign in</button>
+          <button class="btn primary" id="submitSignIn" type="submit">Sign in</button>
         </div>
         <button class="btn ghost dark sign-in-switch" id="showSignUp" type="button">Create an account</button>
       </div>
@@ -349,6 +350,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=signup-submit"></script>
+  <script src="/app.js?v=account-submit"></script>
 </body>
 </html>
