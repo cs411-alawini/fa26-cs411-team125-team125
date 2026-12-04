@@ -77,8 +77,8 @@ def create_app(username, password):
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             return jsonify(error="Expected a JSON object"), 400
-        email = payload.get("email")
-        password = payload.get("password")
+        email = payload["email"]
+        password = payload["password"]
         if not isinstance(email, str) or not email.strip():
             return jsonify(error="Email is required"), 400
         if not isinstance(password, str) or not password.strip():
@@ -165,17 +165,17 @@ def create_app(username, password):
         if not isinstance(payload, dict):
             return jsonify(error="Expected a JSON object"), 400
 
-        origin = str(payload.get("origin_airport") or "").strip().upper()
-        destination = str(payload.get("destination_airport") or "").strip().upper()
+        origin = str(payload["origin_airport"]).strip().upper()
+        destination = str(payload["destination_airport"]).strip().upper()
         if not origin or not destination:
             return jsonify(error="Origin and destination are required"), 400
 
-        airline_id = payload.get("airline_id")
+        airline_id = payload["airline_id"]
         if airline_id is not None and type(airline_id) is not int:
             return jsonify(error="Choose a valid airline"), 400
 
         try:
-            price = Decimal(str(payload.get("target_price")))
+            price = Decimal(str(payload["target_price"]))
         except InvalidOperation:
             return jsonify(error="Enter a positive target price"), 400
         if not price.is_finite() or price <= 0:
