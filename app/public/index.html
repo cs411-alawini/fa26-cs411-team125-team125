@@ -181,6 +181,23 @@
         </div>
       </article>
 
+      <article class="panel flight-results" id="airlineLeaderboard" aria-labelledby="airlineLeaderboardTitle" hidden>
+        <header class="panel-head">
+          <div>
+            <h2 id="airlineLeaderboardTitle">Airline leaderboard</h2>
+            <p class="panel-sub" id="leaderboardRoute" role="status"></p>
+          </div>
+        </header>
+        <div class="flight-table-wrap" id="leaderboardTableWrap" hidden>
+          <table class="flight-table" aria-labelledby="airlineLeaderboardTitle">
+            <thead>
+              <tr><th scope="col">Airline</th><th scope="col">Average fare</th><th scope="col">Lowest fare</th><th scope="col">Observations</th></tr>
+            </thead>
+            <tbody id="leaderboard"></tbody>
+          </table>
+        </div>
+      </article>
+
       <div class="results" id="results">
         <article class="panel chart-panel reveal" style="--d:3">
           <header class="panel-head">
@@ -204,15 +221,6 @@
           <dl class="stats" id="stats"></dl>
         </aside>
 
-        <article class="panel airline-panel reveal" style="--d:5">
-          <header class="panel-head">
-            <div>
-              <h2>Airline leaderboard</h2>
-              <p class="panel-sub">Same route and filters, every airline. Click one to filter.</p>
-            </div>
-          </header>
-          <ol class="leaderboard" id="leaderboard"></ol>
-        </article>
       </div>
     </section>
 
@@ -345,6 +353,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=saved-route-delete"></script>
+  <script src="/app.js?v=airline-leaderboard-api"></script>
 </body>
 </html>

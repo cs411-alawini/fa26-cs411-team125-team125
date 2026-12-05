@@ -241,6 +241,34 @@ def create_app(username, password):
             app.logger.error("Airline query failed")
             return jsonify(error="Could not retrieve airlines"), 503
 
+    @app.get("/api/airline-leaderboard")
+    def get_airline_leaderboard():
+        origin = request.args.get("origin", "").strip().upper()
+        destination = request.args.get("destination", "").strip().upper()
+        if not origin or not destination:
+            return jsonify(error="Origin and destination are required"), 400
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT a.airline_name, AVG(f.fare) AS avg_price,
+                           MIN(f.fare) AS min_price, COUNT(*) AS total_flights
+                    FROM Fare_Prices f
+                    JOIN Airlines a ON a.airline_id = f.airline_id
+                    WHERE f.origin_airport = %s AND f.destination_airport = %s
+                    GROUP BY a.airline_id, a.airline_name
+                    HAVING COUNT(*) >= 5
+                    ORDER BY avg_price ASC, a.airline_id ASC
+                    LIMIT 15
+                    """,
+                    (origin, destination),
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Airline leaderboard query failed")
+            return jsonify(error="Could not load airline leaderboard"), 503
+
     @app.get("/api/flights")
     def getFlights():
         origin = request.args.get("origin", "").strip().upper()

@@ -5,7 +5,7 @@
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   const apiHost = location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
   const apiUrl = `http://${apiHost}:5001/api`;
-  const routePrice = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const farePrice = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   let routeListRequest = 0;
   let signedIn = false;
 
@@ -31,7 +31,7 @@
     note.textContent = route.note || '';
     note.hidden = !route.note;
     card.querySelector('.stub-price').textContent =
-      route.target_price == null ? '—' : routePrice.format(route.target_price);
+      route.target_price == null ? '—' : farePrice.format(route.target_price);
     const deleteButton = card.querySelector('.danger');
     deleteButton.setAttribute('aria-label', `Delete saved route ${routeLabel}`);
     deleteButton.addEventListener('click', () => deleteSavedRoute(route.route_id, routeLabel, deleteButton));
@@ -123,7 +123,6 @@
 
   $('#statusText').textContent = 'Flight search ready · Enter origin and destination';
   $('#chart').textContent = 'Fare charts will appear here once the Python backend is connected.';
-  $('#leaderboard').textContent = 'No fare data loaded.';
   $('#popularChips').textContent = 'No routes loaded.';
   $('#delayed').hidden = true;
 
@@ -151,13 +150,16 @@
     const destination = $('#destInput').value.trim().toUpperCase();
     const status = $('#flightStatus');
     const comparison = $('#compareFlightResults');
+    const leaderboard = $('#airlineLeaderboard');
     comparison.hidden = true;
+    leaderboard.hidden = true;
     $('#flightRows').replaceChildren();
     $('#flightTableWrap').hidden = true;
     if (![origin, destination].every(code => /^[A-Z0-9]{2,10}$/.test(code))) {
       status.textContent = 'Enter airport codes such as EWR and LAX.';
       return;
     }
+    leaderboard.hidden = false;
     const button = $('#searchFlightsBtn');
     button.disabled = true;
     const compare = !$('#compareControls').hidden;
@@ -167,9 +169,53 @@
         loadFlights(origin, destination, $('#airlineSelect'), status, $('#flightTableWrap'), $('#flightRows')),
         compare && loadFlights(origin, destination, $('#airlineSelectB'), $('#compareFlightStatus'),
           $('#compareFlightTableWrap'), $('#compareFlightRows')),
+        loadAirlineLeaderboard(origin, destination),
       ]);
     } finally {
       button.disabled = false;
+    }
+  }
+
+  async function loadAirlineLeaderboard(origin, destination) {
+    const status = $('#leaderboardRoute');
+    const table = $('#leaderboardTableWrap');
+    const rows = $('#leaderboard');
+    const route = `${origin} → ${destination}`;
+    table.hidden = true;
+    rows.replaceChildren();
+    status.textContent = `${route} · Loading airline averages…`;
+    try {
+      const params = new URLSearchParams({ origin, destination });
+      const response = await fetch(`${apiUrl}/airline-leaderboard?${params}`, {
+        signal: AbortSignal.timeout(30000),
+      });
+      const airlines = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(airlines)) {
+        throw new Error(airlines?.error || 'Could not load the airline leaderboard.');
+      }
+      for (const airline of airlines) {
+        const row = document.createElement('tr');
+        const values = [
+          airline.airline_name,
+          airline.avg_price == null ? '—' : farePrice.format(airline.avg_price),
+          airline.min_price == null ? '—' : farePrice.format(airline.min_price),
+          airline.total_flights,
+        ];
+        row.replaceChildren(...values.map(value => {
+          const cell = document.createElement('td');
+          cell.textContent = value ?? '—';
+          return cell;
+        }));
+        rows.appendChild(row);
+      }
+      table.hidden = airlines.length === 0;
+      status.textContent = airlines.length
+        ? `${route} · Ranked by average historical fare`
+        : `${route} · No airlines have at least five fare observations.`;
+    } catch (error) {
+      status.textContent = error instanceof TypeError
+        ? 'Cannot reach the leaderboard API. Check that Flask is running.'
+        : error.message;
     }
   }
 
