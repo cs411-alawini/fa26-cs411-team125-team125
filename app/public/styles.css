@@ -322,11 +322,14 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 28px 80px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .legend .la { background: var(--amber); }
 .legend .lb { background: repeating-linear-gradient(135deg, var(--sky) 0 2px, transparent 2px 5px); border: 1px solid var(--sky); }
-.legend .lbest { background: var(--green); }
+.legend .lbest { background: transparent; border: 2px solid var(--green); }
 .legend .lavg { width: 16px; height: 0; border-top: 2px dashed var(--text); border-radius: 0; opacity: .6; }
 
 /* chart */
 .chart { position: relative; }
+.chart-scroll { overflow-x: auto; padding-bottom: 6px; }
+.chart .bar.lowest { outline: 2px solid var(--green); outline-offset: -2px; }
+.chart .bar.unavailable { visibility: hidden; }
 .chart-body { position: relative; height: 300px; display: grid; grid-template-columns: 54px 1fr; padding-top: 34px; }
 .y-axis { position: relative; }
 .y-axis span { position: absolute; right: 10px; transform: translateY(50%); font: 500 10.5px var(--mono); color: var(--dim); }
@@ -591,7 +594,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 28px 80px; }
 @media (max-width: 720px) {
   .topbar { flex-wrap: wrap; gap: 14px; padding: 16px; }
   .tabs { order: 3; width: 100%; justify-content: center; }
-  .tab { flex: 1; justify-content: center; }
+  .tab { flex: 1; justify-content: center; padding-inline: 8px; text-align: center; }
+  #view-explore .flight-results .panel-head { flex-wrap: wrap; }
   .user-name { max-width: 90px; }
   .brand-tag { display: none; }
   .status-strip, main { padding-left: 16px; padding-right: 16px; }
