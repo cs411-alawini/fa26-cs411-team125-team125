@@ -142,9 +142,15 @@ def create_app(username, password):
                 cursor.execute(
                     """
                     SELECT r.route_id, r.origin_airport, r.destination_airport,
-                           r.target_price, r.note, a.airline_name
+                           r.target_price, r.note, a.airline_name,
+                           b.label AS recommended_window, b.min_days, b.max_days,
+                           rec.avg_fare AS recommended_avg_fare, rec.observation_count,
+                           cheapest.airline_name AS cheapest_airline
                     FROM Saved_Route r
                     LEFT JOIN Airlines a ON a.airline_id = r.airline_id
+                    LEFT JOIN Saved_Route_Recommendation rec ON rec.route_id = r.route_id
+                    LEFT JOIN Booking_Window b ON b.window_id = rec.window_id
+                    LEFT JOIN Airlines cheapest ON cheapest.airline_id = rec.cheapest_airline_id
                     WHERE r.user_id = %s
                     ORDER BY r.created_at DESC, r.route_id DESC
                     """,
@@ -197,6 +203,9 @@ def create_app(username, password):
                     (user_id, origin, destination, airline_id, price, note),
                 )
                 route_id = cursor.lastrowid
+                cursor.execute("CALL refresh_route_recommendation(%s)", (route_id,))
+                while cursor.nextset():
+                    pass
                 connection.commit()
         except pymysql.MySQLError as error:
             if error.args and error.args[0] == 1452:

@@ -27,6 +27,7 @@
     const card = document.createElement('article');
     card.className = 'pass';
     card.innerHTML = '<div class="pass-main"><h2 class="pass-code"></h2><p class="pass-airline"></p><p class="pass-note"></p>'
+      + '<p class="pass-note recommendation"></p>'
       + '<div class="pass-actions"><button type="button" class="danger">Delete</button></div></div>'
       + '<div class="pass-stub"><span class="stub-label">Target price</span><span class="stub-price"></span></div>';
     const routeLabel = `${route.origin_airport} → ${route.destination_airport}`;
@@ -35,6 +36,15 @@
     const note = card.querySelector('.pass-note');
     note.textContent = route.note || '';
     note.hidden = !route.note;
+    const recommendation = card.querySelector('.recommendation');
+    recommendation.textContent = 'No booking recommendation available.';
+    if (route.recommended_avg_fare != null) {
+      const days = route.min_days === route.max_days ? route.min_days : `${route.min_days}–${route.max_days}`;
+      recommendation.textContent = `Historically cheapest: ${days} days ahead, averaging ${farePrice.format(route.recommended_avg_fare)} across ${route.observation_count} fares.`;
+      if (route.cheapest_airline) {
+        recommendation.textContent += ` Lowest-average airline on this route: ${route.cheapest_airline}.`;
+      }
+    }
     card.querySelector('.stub-price').textContent =
       route.target_price == null ? '—' : farePrice.format(route.target_price);
     const deleteButton = card.querySelector('.danger');
