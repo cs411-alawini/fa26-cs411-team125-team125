@@ -18,7 +18,6 @@ BEGIN
     DECLARE v_observations INT;
     DECLARE v_cheapest_airline INT;
 
-    -- Query 3: cheapest booking window for the saved route.
     SELECT b.window_id, AVG(f.fare), COUNT(f.fare)
     INTO v_window_id, v_avg_fare, v_observations
     FROM Saved_Route r
@@ -33,7 +32,6 @@ BEGIN
     ORDER BY AVG(f.fare), b.window_id
     LIMIT 1;
 
-    -- Query 1: lowest-average airline across the route.
     SELECT a.airline_id
     INTO v_cheapest_airline
     FROM Saved_Route r
