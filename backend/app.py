@@ -169,6 +169,8 @@ def create_app(username, password):
         destination = str(payload["destination_airport"]).strip().upper()
         if not origin or not destination:
             return jsonify(error="Origin and destination are required"), 400
+        if origin == destination:
+            return jsonify(error="Origin and destination must be different"), 400
 
         airline_id = payload["airline_id"]
         if airline_id is not None and type(airline_id) is not int:
@@ -199,6 +201,8 @@ def create_app(username, password):
         except pymysql.MySQLError as error:
             if error.args and error.args[0] == 1452:
                 return jsonify(error="Choose existing airports and airline"), 400
+            if error.args and error.args[0] == 3819:
+                return jsonify(error="Enter a target price of at least $0.01"), 400
             app.logger.error("Saved route insert failed")
             return jsonify(error="Could not save route"), 503
 
