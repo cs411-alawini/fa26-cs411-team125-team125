@@ -29,6 +29,7 @@
 
     <nav class="tabs" aria-label="Main">
       <a href="#explore" class="tab" data-view="explore">Explore</a>
+      <a href="#historical" class="tab" data-view="historical">Historical fares</a>
       <a href="#routes" class="tab" data-view="routes">My routes <span class="tab-count" id="routeCount">0</span></a>
     </nav>
 
@@ -155,6 +156,7 @@
             <h2 id="flightsTitle">Flight search</h2>
             <p class="panel-sub" id="flightStatus" role="status">Enter two airport codes to search historical fares. Up to 20 results, cheapest first.</p>
           </div>
+          <a href="#historical" class="btn ghost" id="viewHistoricalFares" hidden>View historical fares</a>
         </header>
         <div class="flight-table-wrap" id="flightTableWrap" hidden>
           <table class="flight-table">
@@ -181,19 +183,77 @@
         </div>
       </article>
 
-      <div class="results" id="results">
-        <article class="panel chart-panel reveal" style="--d:3">
-          <header class="panel-head">
-            <div>
-              <h2>Average fare by booking window</h2>
-              <p class="panel-sub" id="chartSub">How far ahead the fare was seen, from earliest to last minute</p>
-            </div>
-            <div class="legend" id="legend"></div>
-          </header>
-          <div class="chart" id="chart" role="img" aria-label="Bar chart of average fare per booking window"></div>
-          <div class="chart-axis-note"><span>Earlier</span><span class="axis-line"></span><span>Departure</span></div>
-        </article>
+      <article class="panel flight-results" id="airlineLeaderboard" aria-labelledby="airlineLeaderboardTitle" hidden>
+        <header class="panel-head">
+          <div>
+            <h2 id="airlineLeaderboardTitle">Airline leaderboard</h2>
+            <p class="panel-sub" id="leaderboardRoute" role="status"></p>
+          </div>
+        </header>
+        <div class="flight-table-wrap" id="leaderboardTableWrap" hidden>
+          <table class="flight-table" aria-labelledby="airlineLeaderboardTitle">
+            <thead>
+              <tr><th scope="col">Airline</th><th scope="col">Average fare</th><th scope="col">Lowest fare</th><th scope="col">Observations</th></tr>
+            </thead>
+            <tbody id="leaderboard"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
 
+    <section class="view" id="view-historical" aria-labelledby="historicalFaresTitle" hidden>
+      <header class="routes-head">
+        <h1 id="historicalFaresTitle">Historical fares</h1>
+      </header>
+      <div class="empty-state" id="historicalEmpty">
+        <p>Search for a route to see its historical fares.</p>
+        <a href="#explore" class="btn primary">Go to Explore</a>
+      </div>
+
+      <article class="panel flight-results" id="historicalChartPanel" aria-labelledby="historicalChartTitle" hidden>
+        <header class="panel-head">
+          <div>
+            <h2 id="historicalChartTitle">Average fare by booking window</h2>
+            <p class="panel-sub" id="chartSub"></p>
+          </div>
+          <div class="legend" id="legend" hidden></div>
+        </header>
+        <p class="panel-sub" id="chartStatus" role="status"></p>
+        <div class="chart-scroll" id="chartScroll" hidden>
+          <div class="chart" id="chart" role="img" aria-label="Average historical fare by days before departure">
+            <div class="chart-body">
+              <div class="y-axis" id="chartYAxis"></div>
+              <div class="plot">
+                <div id="chartGrid"></div>
+                <div class="cols" id="chartBars"></div>
+              </div>
+            </div>
+            <div class="x-labels" id="chartLabels"></div>
+            <div class="chart-axis-note"><span>Earlier</span><span class="axis-line"></span><span>Departure</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel flight-results" id="historicalDealsPanel" aria-labelledby="historicalDealsTitle" hidden>
+        <header class="panel-head">
+          <div>
+            <h2 id="historicalDealsTitle">Historical deals</h2>
+            <p class="panel-sub" id="historicalDealsRoute"></p>
+            <p class="panel-sub">Past fares below every competing airline’s average for this route.</p>
+          </div>
+        </header>
+        <p class="panel-sub" id="historicalDealsStatus" role="status"></p>
+        <div class="flight-table-wrap" id="historicalDealsTableWrap" hidden>
+          <table class="flight-table" aria-labelledby="historicalDealsTitle">
+            <thead>
+              <tr><th scope="col">Airline</th><th scope="col">Departure date</th><th scope="col">Fare</th><th scope="col">Route average</th><th scope="col">Difference from average</th></tr>
+            </thead>
+            <tbody id="historicalDealsRows"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <div class="results" id="results" hidden>
         <aside class="panel insight-panel reveal" style="--d:4" id="insight" aria-live="polite">
           <div class="stamp" id="stamp">
             <span class="stamp-kicker">Book in</span>
@@ -204,15 +264,6 @@
           <dl class="stats" id="stats"></dl>
         </aside>
 
-        <article class="panel airline-panel reveal" style="--d:5">
-          <header class="panel-head">
-            <div>
-              <h2>Airline leaderboard</h2>
-              <p class="panel-sub">Same route and filters, every airline. Click one to filter.</p>
-            </div>
-          </header>
-          <ol class="leaderboard" id="leaderboard"></ol>
-        </article>
       </div>
     </section>
 
@@ -345,6 +396,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=saved-route-delete"></script>
+  <script src="/app.js?v=historical-deals-api"></script>
 </body>
 </html>

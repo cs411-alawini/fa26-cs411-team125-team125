@@ -5,17 +5,22 @@
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   const apiHost = location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
   const apiUrl = `http://${apiHost}:5001/api`;
-  const routePrice = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const farePrice = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   let routeListRequest = 0;
   let signedIn = false;
 
   function showView() {
-    const routes = location.hash === '#routes';
-    $('#view-explore').hidden = routes;
-    $('#view-routes').hidden = !routes;
-    $$('.tab').forEach(tab => tab.classList.toggle('active',
-      tab.dataset.view === (routes ? 'routes' : 'explore')));
-    if (routes) loadSavedRoutes();
+    const hash = location.hash.slice(1);
+    const views = ['explore', 'historical', 'routes'];
+    const view = views.includes(hash) ? hash : 'explore';
+    for (const name of views) $('#view-' + name).hidden = name !== view;
+    $$('.tab').forEach(tab => {
+      const active = tab.dataset.view === view;
+      tab.classList.toggle('active', active);
+      if (active) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
+    if (view === 'routes') loadSavedRoutes();
   }
 
   function renderSavedRoute(route) {
@@ -31,7 +36,7 @@
     note.textContent = route.note || '';
     note.hidden = !route.note;
     card.querySelector('.stub-price').textContent =
-      route.target_price == null ? '—' : routePrice.format(route.target_price);
+      route.target_price == null ? '—' : farePrice.format(route.target_price);
     const deleteButton = card.querySelector('.danger');
     deleteButton.setAttribute('aria-label', `Delete saved route ${routeLabel}`);
     deleteButton.addEventListener('click', () => deleteSavedRoute(route.route_id, routeLabel, deleteButton));
@@ -122,8 +127,6 @@
   }
 
   $('#statusText').textContent = 'Flight search ready · Enter origin and destination';
-  $('#chart').textContent = 'Fare charts will appear here once the Python backend is connected.';
-  $('#leaderboard').textContent = 'No fare data loaded.';
   $('#popularChips').textContent = 'No routes loaded.';
   $('#delayed').hidden = true;
 
@@ -151,13 +154,30 @@
     const destination = $('#destInput').value.trim().toUpperCase();
     const status = $('#flightStatus');
     const comparison = $('#compareFlightResults');
+    const chartPanel = $('#historicalChartPanel');
+    const leaderboard = $('#airlineLeaderboard');
+    const dealsPanel = $('#historicalDealsPanel');
+    const historicalLink = $('#viewHistoricalFares');
+    const historicalEmpty = $('#historicalEmpty');
     comparison.hidden = true;
+    chartPanel.hidden = true;
+    leaderboard.hidden = true;
+    dealsPanel.hidden = true;
+    historicalLink.hidden = true;
+    historicalEmpty.hidden = false;
     $('#flightRows').replaceChildren();
     $('#flightTableWrap').hidden = true;
     if (![origin, destination].every(code => /^[A-Z0-9]{2,10}$/.test(code))) {
       status.textContent = 'Enter airport codes such as EWR and LAX.';
       return;
     }
+    $('#chartSub').textContent = `${origin} → ${destination} · Days before departure`;
+    chartPanel.hidden = false;
+    leaderboard.hidden = false;
+    $('#historicalDealsRoute').textContent = `${origin} → ${destination}`;
+    dealsPanel.hidden = false;
+    historicalLink.hidden = false;
+    historicalEmpty.hidden = true;
     const button = $('#searchFlightsBtn');
     button.disabled = true;
     const compare = !$('#compareControls').hidden;
@@ -167,9 +187,222 @@
         loadFlights(origin, destination, $('#airlineSelect'), status, $('#flightTableWrap'), $('#flightRows')),
         compare && loadFlights(origin, destination, $('#airlineSelectB'), $('#compareFlightStatus'),
           $('#compareFlightTableWrap'), $('#compareFlightRows')),
+        loadAirlineLeaderboard(origin, destination),
+        loadHistoricalDeals(origin, destination),
+        loadBookingChart(origin, destination,
+          compare ? [$('#airlineSelect'), $('#airlineSelectB')] : [$('#airlineSelect')]),
       ]);
     } finally {
       button.disabled = false;
+    }
+  }
+
+  async function loadBookingChart(origin, destination, airlineSelects) {
+    const status = $('#chartStatus');
+    const scroll = $('#chartScroll');
+    const legend = $('#legend');
+    scroll.hidden = true;
+    legend.hidden = true;
+    status.textContent = 'Loading booking-window averages…';
+
+    try {
+      const series = await Promise.all(airlineSelects.map(async (select, index) => {
+        const name = select.selectedOptions[0].textContent;
+        const label = airlineSelects.length === 1 ? name : `${index === 0 ? 'A' : 'B'} · ${name}`;
+        const params = new URLSearchParams({ origin, destination });
+        if (select.value) params.set('airline_id', select.value);
+        const response = await fetch(`${apiUrl}/booking-windows?${params}`, {
+          signal: AbortSignal.timeout(30000),
+        });
+        const windows = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(windows)) {
+          throw new Error(windows?.error || 'Could not load booking-window averages.');
+        }
+        return { label, windows };
+      }));
+
+      if (series.every(item => item.windows.length === 0)) {
+        status.textContent = 'No booking windows have at least five fare observations for these selections.';
+        return;
+      }
+      renderBookingChart(series);
+      const missing = series.find(item => item.windows.length === 0);
+      status.textContent = missing ? `${missing.label} has no booking window with at least five observations.` : '';
+      scroll.hidden = false;
+      legend.hidden = false;
+    } catch (error) {
+      status.textContent = error instanceof TypeError
+        ? 'Cannot reach the booking-window API. Check that Flask is running.'
+        : error.message;
+    }
+  }
+
+  function renderBookingChart(series) {
+    const chart = $('#chart');
+    const legend = $('#legend');
+    const axis = $('#chartYAxis');
+    const grid = $('#chartGrid');
+    const bars = $('#chartBars');
+    const labels = $('#chartLabels');
+    for (const element of [legend, axis, grid, bars, labels]) element.replaceChildren();
+
+    const allWindows = series.flatMap(item => item.windows);
+    const windows = [...new Map(allWindows.map(window => [window.window_id, window])).values()]
+      .sort((a, b) => b.min_days - a.min_days || a.window_id - b.window_id);
+    const lowest = series.map(item => Math.min(...item.windows.map(window => Number(window.avg_fare))));
+    const maxFare = Math.max(...allWindows.map(window => Number(window.avg_fare)));
+    const tick = Math.max(1, Math.ceil(maxFare / 4));
+    const descriptions = [];
+    chart.style.minWidth = `${54 + windows.length * (series.length === 2 ? 160 : 100)}px`;
+
+    const legendItems = [...series.map((item, index) => [index === 0 ? 'la' : 'lb', item.label]),
+      ['lbest', 'Lowest average']];
+    for (const [colorClass, text] of legendItems) {
+      const item = document.createElement('span');
+      const swatch = document.createElement('i');
+      swatch.className = colorClass;
+      item.append(swatch, text);
+      legend.appendChild(item);
+    }
+
+    for (let index = 0; index <= 4; index++) {
+      const label = document.createElement('span');
+      const line = document.createElement('div');
+      label.textContent = `$${index * tick}`;
+      line.className = 'grid-line';
+      label.style.bottom = line.style.bottom = `${index * 25}%`;
+      axis.appendChild(label);
+      grid.appendChild(line);
+    }
+
+    for (const window of windows) {
+      const days = `${window.min_days}–${window.max_days} days`;
+      const column = document.createElement('div');
+      const label = document.createElement('div');
+      const name = document.createElement('b');
+      const range = document.createElement('small');
+      column.className = 'col';
+      label.className = 'x-label';
+      name.textContent = window.booking_window;
+      range.textContent = days;
+      label.append(name, range);
+      labels.appendChild(label);
+
+      series.forEach((item, index) => {
+        const entry = item.windows.find(candidate => candidate.window_id === window.window_id);
+        const bar = document.createElement('div');
+        bar.className = index === 0 ? 'bar' : 'bar b';
+        column.appendChild(bar);
+        if (!entry) {
+          bar.classList.add('unavailable');
+          return;
+        }
+        const average = Number(entry.avg_fare);
+        const isLowest = average === lowest[index];
+        const value = document.createElement('span');
+        value.className = 'val';
+        value.textContent = farePrice.format(average);
+        bar.style.height = `${100 * average / (tick * 4)}%`;
+        bar.classList.toggle('lowest', isLowest);
+        bar.title = `${item.label}, ${window.booking_window} (${days}): ${value.textContent}, ${entry.total_fares} observations${isLowest ? ', lowest average' : ''}.`;
+        descriptions.push(bar.title);
+        bar.appendChild(value);
+      });
+      bars.appendChild(column);
+    }
+    chart.setAttribute('aria-label', `Average historical fares by booking window. ${descriptions.join(' ')}`);
+  }
+
+  async function loadHistoricalDeals(origin, destination) {
+    const status = $('#historicalDealsStatus');
+    const table = $('#historicalDealsTableWrap');
+    const rows = $('#historicalDealsRows');
+    table.hidden = true;
+    rows.replaceChildren();
+    status.textContent = 'Loading historical deals…';
+    status.hidden = false;
+    try {
+      const params = new URLSearchParams({ origin, destination });
+      const response = await fetch(`${apiUrl}/historical-deals?${params}`, {
+        signal: AbortSignal.timeout(30000),
+      });
+      const deals = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(deals)) {
+        throw new Error(deals?.error || 'Could not load historical deals.');
+      }
+      for (const deal of deals) {
+        const row = document.createElement('tr');
+        const date = deal.departure_date ? new Date(deal.departure_date) : null;
+        const savings = Number(deal.savings);
+        let difference = '—';
+        if (deal.savings != null && Number.isFinite(savings)) {
+          difference = savings === 0 ? 'Same as average'
+            : `${farePrice.format(Math.abs(savings))} ${savings > 0 ? 'below' : 'above'}`;
+        }
+        const values = [
+          deal.airline_name,
+          date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-US', { timeZone: 'UTC' }) : '—',
+          deal.fare == null ? '—' : farePrice.format(deal.fare),
+          deal.avg_price == null ? '—' : farePrice.format(deal.avg_price),
+          difference,
+        ];
+        row.replaceChildren(...values.map(value => {
+          const cell = document.createElement('td');
+          cell.textContent = value ?? '—';
+          return cell;
+        }));
+        rows.appendChild(row);
+      }
+      table.hidden = deals.length === 0;
+      status.hidden = deals.length > 0;
+      status.textContent = deals.length ? '' : 'No historical deals match this route.';
+    } catch (error) {
+      status.textContent = error instanceof TypeError
+        ? 'Cannot reach the historical-deals API. Check that Flask is running.'
+        : error.message;
+    }
+  }
+
+  async function loadAirlineLeaderboard(origin, destination) {
+    const status = $('#leaderboardRoute');
+    const table = $('#leaderboardTableWrap');
+    const rows = $('#leaderboard');
+    const route = `${origin} → ${destination}`;
+    table.hidden = true;
+    rows.replaceChildren();
+    status.textContent = `${route} · Loading airline averages…`;
+    try {
+      const params = new URLSearchParams({ origin, destination });
+      const response = await fetch(`${apiUrl}/airline-leaderboard?${params}`, {
+        signal: AbortSignal.timeout(30000),
+      });
+      const airlines = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(airlines)) {
+        throw new Error(airlines?.error || 'Could not load the airline leaderboard.');
+      }
+      for (const airline of airlines) {
+        const row = document.createElement('tr');
+        const values = [
+          airline.airline_name,
+          airline.avg_price == null ? '—' : farePrice.format(airline.avg_price),
+          airline.min_price == null ? '—' : farePrice.format(airline.min_price),
+          airline.total_flights,
+        ];
+        row.replaceChildren(...values.map(value => {
+          const cell = document.createElement('td');
+          cell.textContent = value ?? '—';
+          return cell;
+        }));
+        rows.appendChild(row);
+      }
+      table.hidden = airlines.length === 0;
+      status.textContent = airlines.length
+        ? `${route} · Ranked by average historical fare`
+        : `${route} · No airlines have at least five fare observations.`;
+    } catch (error) {
+      status.textContent = error instanceof TypeError
+        ? 'Cannot reach the leaderboard API. Check that Flask is running.'
+        : error.message;
     }
   }
 
@@ -221,7 +454,6 @@
   }
 
   $$('.seg[data-key] button').forEach(control => { control.disabled = true; });
-  $('#results').hidden = true;
   $$('form').forEach(form => form.addEventListener('submit', event => event.preventDefault()));
   const signInDialog = $('#signInDialog');
   const signUpDialog = $('#signUpDialog');

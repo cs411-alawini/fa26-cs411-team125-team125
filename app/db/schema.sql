@@ -56,6 +56,8 @@ CREATE TABLE Saved_Route (
   airline_id INT DEFAULT NULL,
   window_id INT DEFAULT NULL,
   PRIMARY KEY (route_id),
+  CONSTRAINT chk_saved_route_target_price CHECK (target_price > 0),
+  CONSTRAINT chk_saved_route_different_airports CHECK (origin_airport <> destination_airport),
   KEY user_id (user_id),
   KEY origin_airport (origin_airport),
   KEY destination_airport (destination_airport),

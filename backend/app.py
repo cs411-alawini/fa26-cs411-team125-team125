@@ -169,6 +169,8 @@ def create_app(username, password):
         destination = str(payload["destination_airport"]).strip().upper()
         if not origin or not destination:
             return jsonify(error="Origin and destination are required"), 400
+        if origin == destination:
+            return jsonify(error="Origin and destination must be different"), 400
 
         airline_id = payload["airline_id"]
         if airline_id is not None and type(airline_id) is not int:
@@ -199,6 +201,8 @@ def create_app(username, password):
         except pymysql.MySQLError as error:
             if error.args and error.args[0] == 1452:
                 return jsonify(error="Choose existing airports and airline"), 400
+            if error.args and error.args[0] == 3819:
+                return jsonify(error="Enter a target price of at least $0.01"), 400
             app.logger.error("Saved route insert failed")
             return jsonify(error="Could not save route"), 503
 
@@ -236,6 +240,116 @@ def create_app(username, password):
         except pymysql.MySQLError:
             app.logger.error("Airline query failed")
             return jsonify(error="Could not retrieve airlines"), 503
+
+    @app.get("/api/airline-leaderboard")
+    def get_airline_leaderboard():
+        origin = request.args.get("origin", "").strip().upper()
+        destination = request.args.get("destination", "").strip().upper()
+        if not origin or not destination:
+            return jsonify(error="Origin and destination are required"), 400
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT a.airline_name, AVG(f.fare) AS avg_price,
+                           MIN(f.fare) AS min_price, COUNT(*) AS total_flights
+                    FROM Fare_Prices f
+                    JOIN Airlines a ON a.airline_id = f.airline_id
+                    WHERE f.origin_airport = %s AND f.destination_airport = %s
+                    GROUP BY a.airline_id, a.airline_name
+                    HAVING COUNT(*) >= 5
+                    ORDER BY avg_price ASC, a.airline_id ASC
+                    LIMIT 15
+                    """,
+                    (origin, destination),
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Airline leaderboard query failed")
+            return jsonify(error="Could not load airline leaderboard"), 503
+
+    @app.get("/api/booking-windows")
+    def get_booking_windows():
+        origin = request.args.get("origin", "").strip().upper()
+        destination = request.args.get("destination", "").strip().upper()
+        airline_id = request.args.get("airline_id", "").strip()
+        if not origin or not destination:
+            return jsonify(error="Origin and destination are required"), 400
+        if airline_id and not (airline_id.isascii() and airline_id.isdigit()):
+            return jsonify(error="Invalid airline ID"), 400
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT b.window_id, b.label AS booking_window,
+                           b.min_days, b.max_days,
+                           AVG(f.fare) AS avg_fare,
+                           COUNT(*) AS total_fares
+                    FROM Fare_Prices f
+                    JOIN Booking_Window b
+                      ON DATEDIFF(f.departure_date, f.search_date)
+                         BETWEEN b.min_days AND b.max_days
+                    WHERE f.origin_airport = %s
+                      AND f.destination_airport = %s
+                      AND f.fare IS NOT NULL
+                      AND (%s IS NULL OR f.airline_id = %s)
+                    GROUP BY b.window_id, b.label, b.min_days, b.max_days
+                    HAVING COUNT(*) >= 5
+                    ORDER BY b.min_days DESC, b.window_id
+                    """,
+                    (origin, destination, airline_id or None, airline_id or None),
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Booking window query failed")
+            return jsonify(error="Could not load booking-window averages"), 503
+
+    @app.get("/api/historical-deals")
+    def get_historical_deals():
+        origin = request.args.get("origin", "").strip().upper()
+        destination = request.args.get("destination", "").strip().upper()
+        if not origin or not destination:
+            return jsonify(error="Origin and destination are required"), 400
+
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    WITH route_fares AS (
+                        SELECT fare_id, airline_id, fare, departure_date
+                        FROM Fare_Prices
+                        WHERE origin_airport = %s AND destination_airport = %s
+                          AND fare IS NOT NULL
+                    ),
+                    route_average AS (
+                        SELECT AVG(fare) AS avg_price FROM route_fares
+                    )
+                    SELECT a.airline_name, f.fare, f.departure_date,
+                           r.avg_price, r.avg_price - f.fare AS savings
+                    FROM route_fares f
+                    JOIN Airlines a ON a.airline_id = f.airline_id
+                    CROSS JOIN route_average r
+                    WHERE EXISTS (
+                        SELECT 1 FROM route_fares competitor
+                        WHERE competitor.airline_id <> f.airline_id
+                    )
+                      AND f.fare < ALL (
+                          SELECT AVG(competitor.fare)
+                          FROM route_fares competitor
+                          WHERE competitor.airline_id <> f.airline_id
+                          GROUP BY competitor.airline_id
+                      )
+                    ORDER BY f.fare ASC, f.fare_id ASC
+                    LIMIT 15
+                    """,
+                    (origin, destination),
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Historical deals query failed")
+            return jsonify(error="Could not load historical deals"), 503
 
     @app.get("/api/flights")
     def getFlights():
