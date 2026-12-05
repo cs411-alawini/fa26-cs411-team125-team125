@@ -216,11 +216,13 @@ def create_app(username, password):
 
         try:
             with connect_db() as connection, connection.cursor() as cursor:
+                connection.begin()
                 cursor.execute(
                     "DELETE FROM Saved_Route WHERE route_id = %s AND user_id = %s",
                     (route_id, user_id),
                 )
                 if cursor.rowcount == 0:
+                    connection.rollback()
                     return jsonify(error="Saved route not found"), 404
                 connection.commit()
         except pymysql.MySQLError:

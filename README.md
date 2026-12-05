@@ -5,6 +5,11 @@ You’ll need Python 3, Node.js 18 or later with npm, and `cloud-sql-proxy` on y
 The proxy uses Google Application Default Credentials with access to the Cloud SQL instance.
 Set `DB_USER` and `DB_PASSWORD` in `backend/.env` for the Flask backend.
 
+Before using route deletion, apply `backend/saved_route_delete_trigger.sql` once
+to the `cs411_project` database with a MySQL client that supports `DELIMITER`
+(such as the `mysql` CLI). The trigger records deleted routes in
+`Saved_Route_Deletion_Audit`.
+
 ## 1. Start the Cloud SQL proxy
 
 ```bash
