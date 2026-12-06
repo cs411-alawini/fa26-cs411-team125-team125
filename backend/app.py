@@ -193,6 +193,8 @@ def create_app(username, password):
 
         try:
             with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                connection.begin()
                 cursor.execute(
                     """
                     INSERT INTO Saved_Route
