@@ -217,6 +217,27 @@ def create_app(username, password):
 
         return jsonify(route_id=route_id), 201
 
+    @app.patch("/api/saved-routes/<int:route_id>")
+    def edit_saved_route(route_id):
+        user_id = session.get("user_id")
+        if user_id is None:
+            return jsonify(error="Sign in to edit a saved route"), 401
+
+        payload = request.get_json()
+
+        with connect_db() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE Saved_Route
+                SET target_price = %s, note = %s
+                WHERE route_id = %s AND user_id = %s
+                """,
+                (payload["target_price"], payload["note"], route_id, user_id),
+            )
+            connection.commit()
+
+        return "", 204
+
     @app.delete("/api/saved-routes/<route_id>")
     def delete_saved_route(route_id):
         user_id = session.get("user_id")

@@ -28,7 +28,8 @@
     card.className = 'pass';
     card.innerHTML = '<div class="pass-main"><h2 class="pass-code"></h2><p class="pass-airline"></p><p class="pass-note"></p>'
       + '<p class="pass-note recommendation"></p>'
-      + '<div class="pass-actions"><button type="button" class="danger">Delete</button></div></div>'
+      + '<div class="pass-actions"><button type="button" class="edit-route" aria-haspopup="dialog" aria-controls="routeDialog">Edit</button>'
+      + '<button type="button" class="danger">Delete</button></div></div>'
       + '<div class="pass-stub"><span class="stub-label">Target price</span><span class="stub-price"></span></div>';
     const routeLabel = `${route.origin_airport} → ${route.destination_airport}`;
     card.querySelector('h2').textContent = routeLabel;
@@ -47,6 +48,9 @@
     }
     card.querySelector('.stub-price').textContent =
       route.target_price == null ? '—' : farePrice.format(route.target_price);
+    const editButton = card.querySelector('.edit-route');
+    editButton.setAttribute('aria-label', `Edit saved route ${routeLabel}`);
+    editButton.addEventListener('click', () => openRouteDialog(route));
     const deleteButton = card.querySelector('.danger');
     deleteButton.setAttribute('aria-label', `Delete saved route ${routeLabel}`);
     deleteButton.addEventListener('click', () => deleteSavedRoute(route.route_id, routeLabel, deleteButton));
@@ -637,24 +641,37 @@
   const routeError = $('#formError');
   const routeOrigin = $('#fOrigin');
   const routeDestination = $('#fDest');
+  const routeAirline = $('#fAirline');
+  let editingRouteId = null;
+
   function updateRouteTitle() {
     $('#dlgOrigin').textContent = routeOrigin.value.trim().toUpperCase() || '---';
     $('#dlgDest').textContent = routeDestination.value.trim().toUpperCase() || '---';
   }
 
-  saveRouteButton.addEventListener('click', () => {
+  function openRouteDialog(route = null) {
     if (!signedIn) {
       signInDialog.showModal();
       return;
     }
     routeForm.reset();
     routeError.textContent = '';
-    routeOrigin.value = $('#originInput').value.trim().toUpperCase();
-    routeDestination.value = $('#destInput').value.trim().toUpperCase();
-    $('#fAirline').value = $('#airlineSelect').value;
+    editingRouteId = route?.route_id ?? null;
+    const editing = editingRouteId !== null;
+    $('#dialogMode').textContent = editing ? 'Edit route' : 'New route';
+    routeSubmit.textContent = editing ? 'Save changes' : 'Save route';
+    routeOrigin.value = route?.origin_airport ?? $('#originInput').value.trim().toUpperCase();
+    routeDestination.value = route?.destination_airport ?? $('#destInput').value.trim().toUpperCase();
+    routeOrigin.readOnly = routeDestination.readOnly = editing;
+    routeAirline.closest('.field').hidden = editing;
+    routeAirline.value = $('#airlineSelect').value;
+    $('#fTarget').value = route?.target_price ?? '';
+    $('#fNote').value = route?.note ?? '';
     updateRouteTitle();
     routeDialog.showModal();
-  });
+  }
+
+  saveRouteButton.addEventListener('click', () => openRouteDialog());
   routeOrigin.addEventListener('input', updateRouteTitle);
   routeDestination.addEventListener('input', updateRouteTitle);
   routeCancel.addEventListener('click', () => routeDialog.close());
@@ -665,29 +682,34 @@
     event.preventDefault();
     if (routeSubmit.disabled) return;
 
-    const airlineId = $('#fAirline').value;
+    const editing = editingRouteId !== null;
+    const url = editing ? `${apiUrl}/saved-routes/${editingRouteId}` : `${apiUrl}/saved-routes`;
+    const origin = routeOrigin.value.trim().toUpperCase();
+    const destination = routeDestination.value.trim().toUpperCase();
     const payload = {
-      origin_airport: routeOrigin.value.trim().toUpperCase(),
-      destination_airport: routeDestination.value.trim().toUpperCase(),
-      airline_id: airlineId ? Number(airlineId) : null,
       target_price: $('#fTarget').value,
       note: $('#fNote').value.trim(),
     };
+    if (!editing) {
+      payload.origin_airport = origin;
+      payload.destination_airport = destination;
+      payload.airline_id = routeAirline.value ? Number(routeAirline.value) : null;
+    }
     routeError.textContent = '';
     routeSubmit.disabled = true;
     routeCancel.disabled = true;
     routeSubmit.textContent = 'Saving…';
     try {
-      const response = await fetch(`${apiUrl}/saved-routes`, {
-        method: 'POST',
+      const response = await fetch(url, {
+        method: editing ? 'PATCH' : 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(30000),
       });
-      if (response.status === 201) {
+      if (response.status === (editing ? 204 : 201)) {
         routeDialog.close();
-        $('#statusText').textContent = `Saved route ${payload.origin_airport} → ${payload.destination_airport}.`;
+        $('#statusText').textContent = `${editing ? 'Updated' : 'Saved'} route ${origin} → ${destination}.`;
         loadSavedRoutes();
       } else {
         if (response.status === 401) {
@@ -702,7 +724,7 @@
     } finally {
       routeSubmit.disabled = false;
       routeCancel.disabled = false;
-      routeSubmit.textContent = 'Save route';
+      routeSubmit.textContent = editing ? 'Save changes' : 'Save route';
     }
   });
   $('#controls').addEventListener('submit', searchFlights);
