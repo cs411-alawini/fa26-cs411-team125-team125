@@ -416,11 +416,14 @@ def create_app(username, password):
         origin = request.args.get("origin", "").strip().upper()
         destination = request.args.get("destination", "").strip().upper()
         airline_id = request.args.get("airline_id", "").strip()
+        stops = request.args.get("stops", "any")
         params = [origin, destination]
         if not origin or not destination: 
             return jsonify(error = "Origin and destination are required"), 400
         if airline_id and not airline_id.isdigit():
             return jsonify(error = "Not a valid airline_id"), 400
+        if stops not in ("any", "nonstop", "connecting"):
+            return jsonify(error="Invalid stops filter"), 400
         connection = None 
         try:
             connection = connect_db()
@@ -428,6 +431,10 @@ def create_app(username, password):
             if airline_id:
                 where += " AND f.airline_id = %s"
                 params.append(airline_id)
+            if stops == "nonstop":
+                where += " AND f.num_stops = 0"
+            elif stops == "connecting":
+                where += " AND f.num_stops > 0"
             with connection.cursor() as cursor:
                 cursor.execute(
                 f"""

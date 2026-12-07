@@ -99,20 +99,11 @@
             <span id="airlineStatus" role="status"></span>
           </div>
           <div class="field seg-field">
-            <span class="label">Departs</span>
-            <div class="seg" data-key="day" role="radiogroup" aria-label="Departure day">
-              <button type="button" data-value="any" class="on">Any</button>
-              <button type="button" data-value="weekday">Weekday</button>
-              <button type="button" data-value="weekend">Weekend</button>
-              <button type="button" data-value="holiday">Holiday</button>
-            </div>
-          </div>
-          <div class="field seg-field">
             <span class="label">Stops</span>
-            <div class="seg" data-key="stops" role="radiogroup" aria-label="Stops">
-              <button type="button" data-value="any" class="on">Any</button>
-              <button type="button" data-value="nonstop">Nonstop</button>
-              <button type="button" data-value="connecting">Connecting</button>
+            <div class="seg" data-key="stops" role="group" aria-label="Stops">
+              <button type="button" data-value="any" class="on" aria-pressed="true">Any</button>
+              <button type="button" data-value="nonstop" aria-pressed="false">Nonstop</button>
+              <button type="button" data-value="connecting" aria-pressed="false">Connecting</button>
             </div>
           </div>
         </form>
@@ -124,16 +115,10 @@
           <div class="compare-controls" id="compareControls" hidden>
             <span class="series-key b">B</span>
             <select id="airlineSelectB" aria-label="Compare airline"><option value="">Any airline</option></select>
-            <div class="seg small" data-key="day" data-series="b" role="radiogroup" aria-label="Compare departure day">
-              <button type="button" data-value="any">Any</button>
-              <button type="button" data-value="weekday">Weekday</button>
-              <button type="button" data-value="weekend" class="on">Weekend</button>
-              <button type="button" data-value="holiday">Holiday</button>
-            </div>
-            <div class="seg small" data-key="stops" data-series="b" role="radiogroup" aria-label="Compare stops">
-              <button type="button" data-value="any" class="on">Any</button>
-              <button type="button" data-value="nonstop">Nonstop</button>
-              <button type="button" data-value="connecting">Connecting</button>
+            <div class="seg small" data-key="stops" data-series="b" role="group" aria-label="Compare stops">
+              <button type="button" data-value="any" class="on" aria-pressed="true">Any</button>
+              <button type="button" data-value="nonstop" aria-pressed="false">Nonstop</button>
+              <button type="button" data-value="connecting" aria-pressed="false">Connecting</button>
             </div>
           </div>
         </div>
@@ -366,13 +351,6 @@
             <select id="fWindow"><option value="">Not decided</option></select>
           </div>
           <div class="field" hidden>
-            <label for="fDay">Departs</label>
-            <select id="fDay">
-              <option value="any">Any day</option><option value="weekday">Weekday</option>
-              <option value="weekend">Weekend</option><option value="holiday">Holiday</option>
-            </select>
-          </div>
-          <div class="field" hidden>
             <label for="fStops">Stops</label>
             <select id="fStops">
               <option value="any">Any</option><option value="nonstop">Nonstop</option><option value="connecting">Connecting</option>
@@ -398,6 +376,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=airport-search"></script>
+  <script src="/app.js?v=stops-filter"></script>
 </body>
 </html>

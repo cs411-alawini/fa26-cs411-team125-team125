@@ -198,9 +198,11 @@
     comparison.hidden = !compare;
     try {
       await Promise.all([
-        loadFlights(origin, destination, $('#airlineSelect'), status, $('#flightTableWrap'), $('#flightRows')),
-        compare && loadFlights(origin, destination, $('#airlineSelectB'), $('#compareFlightStatus'),
-          $('#compareFlightTableWrap'), $('#compareFlightRows')),
+        loadFlights(origin, destination, $('#airlineSelect'), $('#controls [data-key="stops"] .on').dataset.value,
+          status, $('#flightTableWrap'), $('#flightRows')),
+        compare && loadFlights(origin, destination, $('#airlineSelectB'),
+          $('#compareControls [data-key="stops"] .on').dataset.value,
+          $('#compareFlightStatus'), $('#compareFlightTableWrap'), $('#compareFlightRows')),
         loadAirlineLeaderboard(origin, destination),
         loadHistoricalDeals(origin, destination),
         loadBookingChart(origin, destination,
@@ -420,7 +422,7 @@
     }
   }
 
-  async function loadFlights(origin, destination, airline, status, tableWrap, rows) {
+  async function loadFlights(origin, destination, airline, stops, status, tableWrap, rows) {
     tableWrap.hidden = true;
     rows.replaceChildren();
     const airlineName = airline.selectedOptions[0].textContent;
@@ -429,6 +431,7 @@
       const params = new URLSearchParams({ origin, destination });
       const airlineId = airline.value;
       if (airlineId) params.set('airline_id', airlineId);
+      if (stops !== 'any') params.set('stops', stops);
       const response = await fetch(`${apiUrl}/flights?${params}`, {
         signal: AbortSignal.timeout(30000),
       });
@@ -467,7 +470,6 @@
     }
   }
 
-  $$('.seg[data-key] button').forEach(control => { control.disabled = true; });
   $$('form').forEach(form => form.addEventListener('submit', event => event.preventDefault()));
   const signInDialog = $('#signInDialog');
   const signUpDialog = $('#signUpDialog');
@@ -829,11 +831,13 @@
     closeDestinationSuggestions();
     updateBoard();
   });
-  $$('.seg').forEach(segment => segment.addEventListener('click', event => {
+  $$('[data-key="stops"]').forEach(segment => segment.addEventListener('click', event => {
     const button = event.target.closest('button[data-value]');
     if (!button) return;
     [...segment.querySelectorAll('button')].forEach(item => {
-      item.classList.toggle('on', item === button);
+      const selected = item === button;
+      item.classList.toggle('on', selected);
+      item.setAttribute('aria-pressed', String(selected));
     });
   }));
   $('#compareToggle').addEventListener('click', event => {
