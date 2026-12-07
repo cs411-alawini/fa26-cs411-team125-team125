@@ -121,7 +121,7 @@ def create_app(username, password):
                 user = cursor.fetchone()
         except pymysql.MySQLError:
             app.logger.error("Session user lookup failed")
-            return jsonify(error="Could not check sign-in status"), 503
+            return jsonify(error="Could not check sign in status"), 503
         if user is None:
             session.clear()
         return jsonify(user=user)
@@ -245,7 +245,6 @@ def create_app(username, password):
         user_id = session.get("user_id")
         if user_id is None:
             return jsonify(error="Sign in to delete a saved route"), 401
-
         try:
             with connect_db() as connection, connection.cursor() as cursor:
                 connection.begin()
