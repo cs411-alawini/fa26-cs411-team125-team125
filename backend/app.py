@@ -461,6 +461,6 @@ if __name__ == "__main__":
     username = os.environ.get("DB_USER")
     password = os.environ.get("DB_PASSWORD")
     if not username or not password:
-        raise SystemExit("Set DB_USER and DB_PASSWORD in backend/.env before starting Flask.")
+        raise SystemExit("Set DB_USER and DB_PASSWORD")
     app = create_app(username, password)
     app.run(host="127.0.0.1", port=5001, debug=False)
