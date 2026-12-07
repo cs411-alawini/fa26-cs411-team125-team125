@@ -159,7 +159,7 @@ def create_app(username, password):
                 return jsonify(cursor.fetchall())
         except pymysql.MySQLError:
             app.logger.error("Saved route lookup failed")
-            return jsonify(error="Could not load saved routes"), 503
+            return jsonify(error="Failed to save user route"), 503
 
     @app.post("/api/saved-routes")
     def create_saved_route():
@@ -180,7 +180,7 @@ def create_app(username, password):
 
         airline_id = payload["airline_id"]
         if airline_id is not None and type(airline_id) is not int:
-            return jsonify(error="Choose a valid airline"), 400
+            return jsonify(error="Not a valid airline"), 400
 
         try:
             price = Decimal(str(payload["target_price"]))
@@ -215,7 +215,7 @@ def create_app(username, password):
             if error.args and error.args[0] == 3819:
                 return jsonify(error="Enter a target price of at least $0.01"), 400
             app.logger.error("Saved route insert failed")
-            return jsonify(error="Could not save route"), 503
+            return jsonify(error="Saved Route Failure"), 503
 
         return jsonify(route_id=route_id), 201
 
