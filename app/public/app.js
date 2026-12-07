@@ -727,13 +727,106 @@
       routeSubmit.textContent = editing ? 'Save changes' : 'Save route';
     }
   });
-  $('#controls').addEventListener('submit', searchFlights);
-  $('#originInput').addEventListener('input', updateBoard);
-  $('#destInput').addEventListener('input', updateBoard);
+  function setupAirportSearch(input, list) {
+    let timer;
+    let request;
+    let active = -1;
+
+    function close() {
+      clearTimeout(timer);
+      request?.abort();
+      list.replaceChildren();
+      list.hidden = true;
+      active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+
+    function choose(option) {
+      input.value = option.dataset.code;
+      close();
+      updateBoard();
+    }
+
+    input.addEventListener('input', () => {
+      close();
+      updateBoard();
+      const keyword = input.value.trim();
+      if (!keyword) return;
+
+      timer = setTimeout(async () => {
+        const controller = new AbortController();
+        request = controller;
+        try {
+          const params = new URLSearchParams({ q: keyword });
+          const response = await fetch(`${apiUrl}/airports?${params}`, { signal: controller.signal });
+          if (!response.ok) return;
+          const airports = await response.json();
+          if (controller.signal.aborted || document.activeElement !== input) return;
+
+          for (const airport of airports) {
+            const option = document.createElement('li');
+            option.id = `${list.id}-${list.children.length}`;
+            option.dataset.code = airport.airport_code;
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', 'false');
+            const code = document.createElement('span');
+            code.className = 'code';
+            code.textContent = airport.airport_code;
+            const name = document.createElement('span');
+            name.className = 'place';
+            name.textContent = [airport.airport_name, airport.city].filter(Boolean).join(' · ');
+            option.append(code, name);
+            list.appendChild(option);
+          }
+          list.hidden = list.children.length === 0;
+          input.setAttribute('aria-expanded', String(!list.hidden));
+        } catch {
+          // Airport codes can still be entered directly if suggestions are unavailable.
+        }
+      }, 200);
+    });
+    input.addEventListener('blur', close);
+    list.addEventListener('mousedown', event => event.preventDefault());
+    list.addEventListener('click', event => {
+      const option = event.target.closest('[role="option"]');
+      if (option) choose(option);
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        close();
+      } else if (!list.hidden && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        const options = [...list.children];
+        const next = event.key === 'ArrowDown' ? active + 1 : (active < 0 ? options.length - 1 : active - 1);
+        active = (next + options.length) % options.length;
+        options.forEach((option, index) => {
+          option.classList.toggle('active', index === active);
+          option.setAttribute('aria-selected', String(index === active));
+        });
+        input.setAttribute('aria-activedescendant', options[active].id);
+        options[active].scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'Enter' && active >= 0) {
+        event.preventDefault();
+        choose(list.children[active]);
+      }
+    });
+    return close;
+  }
+
+  const closeOriginSuggestions = setupAirportSearch($('#originInput'), $('#originSuggest'));
+  const closeDestinationSuggestions = setupAirportSearch($('#destInput'), $('#destSuggest'));
+  $('#controls').addEventListener('submit', event => {
+    closeOriginSuggestions();
+    closeDestinationSuggestions();
+    searchFlights(event);
+  });
   $('#swapBtn').addEventListener('click', () => {
     const origin = $('#originInput');
     const destination = $('#destInput');
     [origin.value, destination.value] = [destination.value, origin.value];
+    closeOriginSuggestions();
+    closeDestinationSuggestions();
     updateBoard();
   });
   $$('.seg').forEach(segment => segment.addEventListener('click', event => {

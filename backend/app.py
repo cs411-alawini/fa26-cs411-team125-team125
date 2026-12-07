@@ -193,6 +193,8 @@ def create_app(username, password):
 
         try:
             with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                connection.begin()
                 cursor.execute(
                     """
                     INSERT INTO Saved_Route
@@ -259,6 +261,32 @@ def create_app(username, password):
             app.logger.error("Saved route delete failed")
             return jsonify(error="Could not delete saved route"), 503
         return "", 204
+
+    @app.get("/api/airports")
+    def search_airports():
+        keyword = request.args.get("q", "").strip()
+        if not keyword:
+            return jsonify([])
+
+        pattern = f"%{keyword}%"
+        try:
+            with connect_db() as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT airport_code, aiport_name AS airport_name, city
+                    FROM Airports
+                    WHERE airport_code LIKE %s
+                       OR aiport_name LIKE %s
+                       OR city LIKE %s
+                    ORDER BY airport_code
+                    LIMIT 10
+                    """,
+                    (pattern, pattern, pattern),
+                )
+                return jsonify(cursor.fetchall())
+        except pymysql.MySQLError:
+            app.logger.error("Airport search failed")
+            return jsonify(error="Could not search airports"), 503
 
     @app.get("/api/airlines")
     def get_airlines():

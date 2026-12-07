@@ -80,7 +80,8 @@
         <form class="controls" id="controls" autocomplete="off">
           <div class="field airport-field">
             <label for="originInput">From</label>
-            <input id="originInput" class="airport-input" maxlength="10" placeholder="Airport code, e.g. EWR" spellcheck="false" required>
+            <input id="originInput" class="airport-input" maxlength="100" placeholder="Airport, city, or code" spellcheck="false" required
+              role="combobox" aria-autocomplete="list" aria-controls="originSuggest" aria-expanded="false">
             <ul class="suggest" id="originSuggest" role="listbox" hidden></ul>
           </div>
           <button type="button" class="swap" id="swapBtn" title="Swap origin and destination" aria-label="Swap origin and destination">
@@ -88,7 +89,8 @@
           </button>
           <div class="field airport-field">
             <label for="destInput">To</label>
-            <input id="destInput" class="airport-input" maxlength="10" placeholder="Airport code, e.g. LAX" spellcheck="false" required>
+            <input id="destInput" class="airport-input" maxlength="100" placeholder="Airport, city, or code" spellcheck="false" required
+              role="combobox" aria-autocomplete="list" aria-controls="destSuggest" aria-expanded="false">
             <ul class="suggest" id="destSuggest" role="listbox" hidden></ul>
           </div>
           <div class="field">
@@ -396,6 +398,6 @@
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <script src="/app.js?v=saved-route-edit"></script>
+  <script src="/app.js?v=airport-search"></script>
 </body>
 </html>
